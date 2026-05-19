@@ -1,0 +1,108 @@
+// schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum BountyStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  EXPIRED
+}
+
+enum DangerLevel {
+  LOW
+  MEDIUM
+  HIGH
+  LEGEND
+}
+
+enum SheriffRank {
+  ROOKIE
+  DEPUTY
+  RANGER
+  MARSHAL
+  LEGEND
+}
+
+model User {
+  id           String       @id @default(uuid())
+  username     String       @unique
+  email        String       @unique
+  passwordHash String
+  rank         SheriffRank  @default(ROOKIE)
+  balance      Int          @default(0)      // у центах
+  coins        Int          @default(50)     // ігрова валюта
+  experience   Int          @default(0)
+  avatarUrl    String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  activeBounties  Bounty[]      @relation("SheriffBounties")
+  transactions    Transaction[]
+  gear            UserGear[]
+}
+
+model Bounty {
+  id            String       @id @default(uuid())
+  name          String
+  alias         String
+  description   String
+  crimes        String[]
+  dangerLevel   DangerLevel
+  reward        Int          // у центах
+  location      String
+  imageUrl      String?
+  imagePrompt   String?      // для AI-генерації зображення
+  status        BountyStatus @default(OPEN)
+  isAiGenerated Boolean      @default(false)
+  generatedAt   DateTime?
+
+  sheriffId     String?
+  sheriff       User?        @relation("SheriffBounties", fields: [sheriffId], references: [id])
+  acceptedAt    DateTime?
+  completedAt   DateTime?
+
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  transactions  Transaction[]
+}
+
+model Transaction {
+  id          String   @id @default(uuid())
+  userId      String
+  bountyId    String?
+  amount      Int      // позитивне = нарахування, негативне = витрата
+  description String
+  createdAt   DateTime @default(now())
+
+  user   User    @relation(fields: [userId], references: [id])
+  bounty Bounty? @relation(fields: [bountyId], references: [id])
+}
+
+model GearItem {
+  id          String     @id @default(uuid())
+  name        String
+  description String
+  icon        String
+  cost        Int
+  bonus       Json       // { "xpMultiplier": 1.2, "rewardBonus": 50 }
+  owners      UserGear[]
+}
+
+model UserGear {
+  userId      String
+  gearItemId  String
+  purchasedAt DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id])
+  gear        GearItem @relation(fields: [gearItemId], references: [id])
+
+  @@id([userId, gearItemId])
+}
